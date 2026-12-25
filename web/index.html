@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1015">
+    <meta name="theme-color" content="#f3f2ec">
     <meta name="description" content="WarStatus — a source-attributed view of conflict reporting around the world.">
     <title>WarStatus — Global Conflict Atlas</title>
     <link rel="stylesheet" href="/styles.css">
@@ -68,14 +68,14 @@
             <article class="detail-card" id="side-a-card">
               <p class="eyebrow">SIDE A</p>
               <h3 id="side-a-title"></h3>
-              <p class="detail-label">BACKED BY</p>
+              <p class="detail-label">REPORTED EXTERNAL SUPPORT</p>
               <ul id="side-a-backers"></ul>
               <div class="record-sources" id="side-a-sources"></div>
             </article>
             <article class="detail-card" id="side-b-card">
               <p class="eyebrow">SIDE B</p>
               <h3 id="side-b-title"></h3>
-              <p class="detail-label">BACKED BY</p>
+              <p class="detail-label">REPORTED EXTERNAL SUPPORT</p>
               <ul id="side-b-backers"></ul>
               <div class="record-sources" id="side-b-sources"></div>
             </article>
@@ -89,11 +89,22 @@
               <p class="eyebrow">CURRENT STATUS</p>
               <h3>Latest reporting</h3>
               <p class="detail-copy" id="status-copy"></p>
+              <div class="record-sources" id="status-sources"></div>
+              <p class="detail-label">LATEST HEADLINES · LIVE FEEDS</p>
               <ol class="headline-list" id="headline-list"></ol>
             </article>
           </div>
           <p class="record-freshness" id="record-freshness"></p>
         </section>
+
+        <aside class="map-key" aria-label="India boundary map note">
+          <span class="india-line-swatch" aria-hidden="true"></span>
+          <span>
+            <strong>India's claimed boundary</strong>
+            <small>Disputed borders are not universally recognized.</small>
+            <small><a href="https://github.com/lux-in-tenebris-lucet/leaflet-india-boundary" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL), partly hand-carried</a></small>
+          </span>
+        </aside>
 
         <div class="map-controls glass-panel" aria-label="Globe controls">
           <button class="icon-button" id="zoom-in" type="button" aria-label="Zoom in">+</button>
@@ -119,7 +130,7 @@
           </div>
           <p class="bloc-note">Formal membership highlight · not a measure of political alignment</p>
         </div>
-        <p class="footer-provenance">Headlines link to publishers · details show source and review status</p>
+        <p class="footer-provenance">Reports link to publishers · verified briefs show source and review date</p>
       </footer>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

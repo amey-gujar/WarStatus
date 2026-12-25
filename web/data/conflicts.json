@@ -1,89 +1,246 @@
 {
-  "catalogNote": "Illustrative starter entries for interface development; replace with source-reviewed records before presenting as a current conflict registry.",
+  "catalogNote": "Conflict briefs are concise, source-linked snapshots last reviewed 25 Dec 2026. Headlines update separately from approved RSS feeds; allegations and disputed support are labeled.",
   "conflicts": [
     {
       "id": "eastern-europe",
-      "name": "Eastern Europe Front",
+      "name": "Russia–Ukraine War",
       "region": "Eastern Europe",
       "lat": 48.38,
       "lng": 31.17,
       "keywords": ["Ukraine", "Ukrainian", "Russia", "Russian", "Kyiv", "Moscow"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "Ukraine — government and Armed Forces",
+        "backers": [
+          { "country": "United States", "detail": "Major military and financial assistance; specific packages and policy change over time." },
+          { "country": "European Union member states", "detail": "Military, financial and humanitarian assistance; contributions vary by country." },
+          { "country": "United Kingdom, Canada, Norway, Japan and others", "detail": "Documented military, financial or humanitarian support; this is a short list, not every donor." }
+        ],
+        "sources": [
+          { "name": "CFR — War in Ukraine", "url": "https://www.cfr.org/global-conflict-tracker/conflict/conflict-ukraine" },
+          { "name": "EU Council — EU support for Ukraine", "url": "https://www.consilium.europa.eu/en/policies/eu-support-ukraine/" }
+        ]
+      },
+      "sideB": {
+        "primary": "Russian Federation — government and Armed Forces",
+        "backers": [
+          { "country": "North Korea", "detail": "Arms transfers and military cooperation reported by governments and UN monitoring bodies." },
+          { "country": "Iran", "detail": "Iranian-designed drones and related military cooperation reported; the scope has changed over time." }
+        ],
+        "sources": [
+          { "name": "CFR — War in Ukraine", "url": "https://www.cfr.org/global-conflict-tracker/conflict/conflict-ukraine" },
+          { "name": "UN Security Council — DPRK sanctions reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1718/panel_experts/reports" }
+        ]
+      },
+      "background": "Russia seized and annexed Crimea in 2014, a move rejected by the UN General Assembly, while fighting began in eastern Ukraine. Russia launched its full-scale invasion in February 2022. The parties remain divided over territory and Ukraine's security arrangements.",
+      "backgroundSources": [
+        { "name": "UN General Assembly Resolution 68/262", "url": "https://undocs.org/A/RES/68/262" },
+        { "name": "CFR — War in Ukraine", "url": "https://www.cfr.org/global-conflict-tracker/conflict/conflict-ukraine" }
+      ],
+      "currentStatus": "CFR reports a limited holiday ceasefire window beginning 24 December 2026; it does not resolve the wider dispute over territory or security guarantees. Live headlines below are separate reporting, not a ceasefire monitor.",
+      "statusSources": [
+        { "name": "CFR — latest Ukraine updates", "url": "https://www.cfr.org/global-conflict-tracker/conflict/conflict-ukraine/alerts" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     },
     {
       "id": "gaza-levant",
-      "name": "Gaza & Levant",
-      "region": "Middle East",
+      "name": "Israel–Gaza War",
+      "region": "Israel and the Palestinian territories",
       "lat": 31.5,
       "lng": 34.47,
       "keywords": ["Gaza", "Palestine", "Palestinian", "Israel", "Israeli", "Hamas"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "Israel — government and Israel Defense Forces",
+        "backers": [
+          { "country": "United States", "detail": "Longstanding security assistance and arms transfers; individual transfers and policies vary." }
+        ],
+        "sources": [
+          { "name": "Congressional Research Service — U.S. aid to Israel", "url": "https://crsreports.congress.gov/product/pdf/R/RL33222" },
+          { "name": "CFR — Israeli-Palestinian Conflict", "url": "https://www.cfr.org/global-conflict-tracker/conflict/israeli-palestinian-conflict" }
+        ]
+      },
+      "sideB": {
+        "primary": "Hamas and other Palestinian armed groups in Gaza",
+        "backers": [
+          { "country": "Iran", "detail": "Provides support to Hamas; the degree of direction over Hamas operations is not established by this record." }
+        ],
+        "sources": [
+          { "name": "CFR — Israeli-Palestinian Conflict", "url": "https://www.cfr.org/global-conflict-tracker/conflict/israeli-palestinian-conflict" },
+          { "name": "U.S. National Counterterrorism Center — Hamas", "url": "https://www.dni.gov/nctc/ftos/hamas_fto.html" }
+        ]
+      },
+      "background": "This war sits within the longer Israeli-Palestinian conflict over land, security, occupation, Palestinian self-determination and the status of Jerusalem. Hamas-led attacks on Israel on 7 October 2023 and Israel's ensuing military campaign triggered the current Gaza war. Palestinian civilians are not a party to the fighting by virtue of their nationality.",
+      "backgroundSources": [
+        { "name": "CFR — Israeli-Palestinian Conflict", "url": "https://www.cfr.org/global-conflict-tracker/conflict/israeli-palestinian-conflict" },
+        { "name": "UN OCHA — Occupied Palestinian Territory", "url": "https://www.ochaopt.org/" }
+      ],
+      "currentStatus": "CFR reports that the October 2025 ceasefire secured the release of remaining hostages and set up a Palestinian technocratic committee; it also reports subsequent Israeli strikes and that Hamas has not disarmed. Conditions can change quickly.",
+      "statusSources": [
+        { "name": "CFR — latest Israel-Palestine updates", "url": "https://www.cfr.org/global-conflict-tracker/conflict/israeli-palestinian-conflict/alerts" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     },
     {
       "id": "sudan",
-      "name": "Sudan",
-      "region": "Northeast Africa",
+      "name": "Sudan Civil War",
+      "region": "Sudan",
       "lat": 12.86,
       "lng": 30.22,
       "keywords": ["Sudan", "Sudanese", "Khartoum", "Darfur"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "Sudanese Armed Forces (SAF)",
+        "backers": [
+          { "country": "Foreign state backing not listed as verified", "detail": "External-support allegations exist and are disputed; this brief does not present them as established fact." }
+        ],
+        "sources": [
+          { "name": "CFR — Civil War in Sudan", "url": "https://www.cfr.org/global-conflict-tracker/conflict/power-struggle-sudan" },
+          { "name": "UN Security Council — Sudan sanctions and expert reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1591/panel-experts/reports" }
+        ]
+      },
+      "sideB": {
+        "primary": "Rapid Support Forces (RSF)",
+        "backers": [
+          { "country": "Foreign state backing not listed as verified", "detail": "Public allegations of outside support are contested; the linked UN expert reporting is the place to check for findings and caveats." }
+        ],
+        "sources": [
+          { "name": "CFR — Civil War in Sudan", "url": "https://www.cfr.org/global-conflict-tracker/conflict/power-struggle-sudan" },
+          { "name": "UN Security Council — Sudan sanctions and expert reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1591/panel-experts/reports" }
+        ]
+      },
+      "background": "The war began on 15 April 2023 after a power struggle between the SAF and RSF during Sudan's stalled transition following the 2019 removal of Omar al-Bashir. Disagreement over integrating the RSF into the regular army and control of the state escalated into nationwide fighting.",
+      "backgroundSources": [
+        { "name": "CFR — Civil War in Sudan", "url": "https://www.cfr.org/global-conflict-tracker/conflict/power-struggle-sudan" },
+        { "name": "International Crisis Group — Sudan", "url": "https://www.crisisgroup.org/africa/horn-africa/sudan" }
+      ],
+      "currentStatus": "CFR reports the SAF has retaken Khartoum while the RSF retains areas of Darfur; front lines and civilian conditions remain volatile.",
+      "statusSources": [
+        { "name": "CFR — latest Sudan updates", "url": "https://www.cfr.org/global-conflict-tracker/conflict/power-struggle-sudan/alerts" },
+        { "name": "UN OCHA — Sudan", "url": "https://www.unocha.org/sudan" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     },
     {
       "id": "myanmar",
-      "name": "Myanmar",
-      "region": "Southeast Asia",
+      "name": "Myanmar Civil War",
+      "region": "Myanmar",
       "lat": 21.91,
       "lng": 95.96,
       "keywords": ["Myanmar", "Burmese", "Yangon", "Naypyidaw"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "Myanmar military (State Administration Council / Tatmadaw)",
+        "backers": [
+          { "country": "Russia", "detail": "A major supplier of military equipment to the Myanmar military." },
+          { "country": "China", "detail": "A source of military equipment and diplomatic engagement; this is not evidence of control over operations." }
+        ],
+        "sources": [
+          { "name": "UN Human Rights Council — Myanmar", "url": "https://www.ohchr.org/en/countries/myanmar" },
+          { "name": "Amnesty International — Myanmar arms and fuel", "url": "https://www.amnesty.org/en/location/asia-and-the-pacific/south-east-asia-and-the-pacific/myanmar/" }
+        ]
+      },
+      "sideB": {
+        "primary": "Anti-coup resistance: National Unity Government, People's Defence Forces and ethnic armed organisations",
+        "backers": [
+          { "country": "No foreign state backer verified here", "detail": "The resistance is a coalition of distinct groups; support and alliances differ across the country." }
+        ],
+        "sources": [
+          { "name": "International Crisis Group — Myanmar", "url": "https://www.crisisgroup.org/asia-pacific/south-east-asia/myanmar" },
+          { "name": "UN Human Rights Council — Myanmar", "url": "https://www.ohchr.org/en/countries/myanmar" }
+        ]
+      },
+      "background": "The military seized power on 1 February 2021, detaining elected leaders and ending Myanmar's partial civilian-led government. Protesters and opponents formed armed resistance, alongside longstanding ethnic armed organisations; the conflict is multi-sided rather than a single two-army front.",
+      "backgroundSources": [
+        { "name": "International Crisis Group — Myanmar", "url": "https://www.crisisgroup.org/asia-pacific/south-east-asia/myanmar" },
+        { "name": "UN Human Rights Council — Myanmar", "url": "https://www.ohchr.org/en/countries/myanmar" }
+      ],
+      "currentStatus": "Fighting continues across multiple regions between the military and varied resistance and ethnic armed groups. This summary avoids implying the opposition is one unified force.",
+      "statusSources": [
+        { "name": "International Crisis Group — Myanmar", "url": "https://www.crisisgroup.org/asia-pacific/south-east-asia/myanmar" },
+        { "name": "BBC News — World", "url": "https://www.bbc.com/news/world/asia" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     },
     {
       "id": "central-sahel",
-      "name": "Central Sahel",
-      "region": "West Africa",
+      "name": "Central Sahel Insurgency",
+      "region": "Mali, Burkina Faso and Niger",
       "lat": 14.5,
       "lng": 1.25,
       "keywords": ["Sahel", "Mali", "Niger", "Burkina Faso", "Jihadist", "insurgency"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "National armed forces of Mali, Burkina Faso and Niger",
+        "backers": [
+          { "country": "Russia", "detail": "Russian military partnership and personnel have been reported in Mali; deployments and cooperation are changing." }
+        ],
+        "sources": [
+          { "name": "CFR — Violent Extremism in the Sahel", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violent-extremism-sahel" },
+          { "name": "UN OCHA — West and Central Africa", "url": "https://www.unocha.org/west-and-central-africa" }
+        ]
+      },
+      "sideB": {
+        "primary": "Armed insurgent groups, including Jama'at Nusrat al-Islam wal-Muslimin (JNIM) and Islamic State Sahel Province",
+        "backers": [
+          { "country": "No foreign state sponsor verified here", "detail": "The cited conflict overview identifies armed groups and local operating areas, not a confirmed state sponsor." }
+        ],
+        "sources": [
+          { "name": "CFR — Violent Extremism in the Sahel", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violent-extremism-sahel" }
+        ]
+      },
+      "background": "The insurgency grew after the 2012 Mali crisis and spread across the borderlands of Mali, Burkina Faso and Niger. Weak governance, local grievances and insecurity have enabled jihadist groups to expand; coups and changing foreign security partnerships have reshaped the response.",
+      "backgroundSources": [
+        { "name": "CFR — Violent Extremism in the Sahel", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violent-extremism-sahel" },
+        { "name": "International Crisis Group — Sahel", "url": "https://www.crisisgroup.org/africa/sahel" }
+      ],
+      "currentStatus": "CFR describes an insurgency pressuring governments and spreading toward coastal West Africa, with security partnerships changing after coups and reported Russian-force withdrawals in 2026.",
+      "statusSources": [
+        { "name": "CFR — latest Sahel updates", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violent-extremism-sahel/alerts" },
+        { "name": "UN OCHA — West and Central Africa", "url": "https://www.unocha.org/west-and-central-africa" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     },
     {
       "id": "eastern-drc",
-      "name": "Eastern DRC / Great Lakes",
-      "region": "Central Africa",
+      "name": "Eastern DRC Conflict",
+      "region": "North Kivu and South Kivu, DRC",
       "lat": -1.66,
       "lng": 29.22,
       "keywords": ["DRC", "Congo", "Congolese", "Goma", "M23", "Kivu"],
-      "sideA": { "primary": null, "backers": [] },
-      "sideB": { "primary": null, "backers": [] },
-      "background": null,
-      "currentStatus": null,
-      "recordStatus": "needs_review",
-      "sources": []
+      "sideA": {
+        "primary": "Democratic Republic of the Congo — Armed Forces (FARDC)",
+        "backers": [
+          { "country": "No foreign state recorded as a direct combatant in this brief", "detail": "Regional and diplomatic support is distinct from being a party to the fighting." }
+        ],
+        "sources": [
+          { "name": "CFR — Conflict in the DRC", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violence-democratic-republic-congo" },
+          { "name": "UN Group of Experts — DRC sanctions reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1533/panel-experts/reports" }
+        ]
+      },
+      "sideB": {
+        "primary": "M23 / Alliance Fleuve Congo (AFC)",
+        "backers": [
+          { "country": "Rwanda", "detail": "UN experts and CFR report Rwandan military support to M23; Rwanda disputes allegations. This is a reported, contested state role." }
+        ],
+        "sources": [
+          { "name": "CFR — Conflict in the DRC", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violence-democratic-republic-congo" },
+          { "name": "UN Group of Experts — DRC sanctions reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1533/panel-experts/reports" }
+        ]
+      },
+      "background": "Eastern DRC has faced recurring armed conflict shaped by unresolved local land and political disputes, mineral wealth and the aftermath of the 1994 Rwandan genocide. M23 re-emerged in 2021; its expansion and alleged Rwandan support have repeatedly escalated tensions between Kinshasa and Kigali.",
+      "backgroundSources": [
+        { "name": "CFR — Conflict in the DRC", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violence-democratic-republic-congo" },
+        { "name": "UN Group of Experts — DRC sanctions reports", "url": "https://main.un.org/securitycouncil/en/sanctions/1533/panel-experts/reports" }
+      ],
+      "currentStatus": "CFR reports M23/AFC holds territory in eastern DRC and that peace initiatives remain incomplete. Control and reported advances are contested and can change quickly.",
+      "statusSources": [
+        { "name": "CFR — latest DRC updates", "url": "https://www.cfr.org/global-conflict-tracker/conflict/violence-democratic-republic-congo/alerts" },
+        { "name": "UN OCHA — DRC", "url": "https://www.unocha.org/democratic-republic-congo" }
+      ],
+      "recordStatus": "source-reviewed",
+      "reviewedAt": "2026-12-25"
     }
   ]
 }

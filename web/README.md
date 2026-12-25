@@ -10,7 +10,7 @@ From the repository root:
 python web\server.py
 ```
 
-Then open `http://127.0.0.1:8000`. The globe and country boundaries are loaded from external CDNs, so the browser needs internet access. The page refreshes live data every 15 minutes while visible; the API fetches configured RSS feeds at most once per 15 minutes.
+Then open `http://127.0.0.1:8000`. The globe and world country boundaries are loaded from external sources, so the browser needs internet access. The India boundary overlay is a local ~50 KB GeoJSON asset. The page refreshes headlines every 15 minutes while visible; the API caches each approved feed for 15 minutes.
 
 ## Deploy to Render
 
@@ -18,11 +18,12 @@ The repository-root `render.yaml` defines a free Render web service. Once this r
 
 ## Source and data policy
 
-- The starter conflict entries in `data\conflicts.json` are **not a verified current conflict registry**. Their `needs_review` state is shown in the UI. Replace each placeholder with reviewed parties, backers, background, status, review date, and source links before presenting it as current.
-- Live headline metadata is fetched from the BBC World RSS feed, UN OCHA, and International Crisis Group. Only headlines that match a conflict's search terms and have HTTPS links on that publisher's approved domains are returned.
+- `web\data\conflicts.json` contains short, source-linked profiles for the six tracked regions. Each profile's parties, reported backers, context and status snapshot are dated and cited. Disputed or unverified state support is explicitly qualified rather than presented as fact.
+- Current headlines are fetched from the BBC World RSS feed, UN OCHA, and International Crisis Group. Only matching headline metadata with HTTPS links on each publisher's approved domain is returned; article bodies are not copied.
 - Reuters and Associated Press are approved publishers but their feeds are not configured by default. Set `WARSTATUS_REUTERS_RSS_URL` and/or `WARSTATUS_AP_RSS_URL` only to publisher-authorized feeds. The server restricts each URL and article link to the corresponding publisher domains; it does not scrape article pages.
 - Unavailable and unconfigured feeds are reported in the UI. A missing headline does not mean a conflict is inactive or verified.
 - The initial bloc membership lists are implementation seeds, not an audited snapshot. Review them against each organization's current official membership before publishing the overlay as authoritative.
+- `web\data\india-boundary.geojson` adds India's claimed boundary through Aksai Chin and Arunachal Pradesh in saffron over the world basemap. The source dataset describes this as the Survey of India depiction; it is ODbL-licensed, partly manually carried, and attributed in the on-map legend. Other control lines may remain visible beneath it. This is a map view of India's claim, not a statement of international consensus. See `web\data\INDIA-BOUNDARY-LICENSE.txt`.
 
 ## Tests
 

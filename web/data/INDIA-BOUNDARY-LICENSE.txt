@@ -1,0 +1,145 @@
+DATA LICENCE — Open Database License (ODbL) v1.0
+================================================
+
+This file covers the boundary geometry only:
+
+    src/data.ts                   (the coordinates; the surrounding code is MIT)
+    data/india-boundary.geojson
+    dist/**/data.js               (the built copies of the same)
+
+The code in this package is MIT-licensed. See LICENSE.
+
+
+THE LICENCE
+-----------
+
+The boundary geometry is made available under the Open Database License v1.0.
+
+    Full text:  https://opendatacommons.org/licenses/odbl/1-0/
+    SPDX:       ODbL-1.0
+
+That text is incorporated here by reference and governs your use of the data.
+The summary below is for orientation only and is not a substitute for it.
+
+In short, you are free to copy, distribute, adapt and build on this data,
+including commercially, provided that you:
+
+  * ATTRIBUTE it (see below);
+  * SHARE ALIKE — if you publicly use an adapted version of the database,
+    offer that adapted database under ODbL as well;
+  * KEEP IT OPEN — do not use technical measures that restrict others'
+    ODbL rights in any version you distribute.
+
+
+ORIGIN
+------
+
+The western geometry — Jammu & Kashmir, Ladakh and Aksai Chin, 67 features —
+originates with shivrajgodle (github.com/shivrajgodle), who posted it to
+Leaflet/Leaflet#8943 in February 2025:
+
+    https://github.com/Leaflet/Leaflet/issues/8943#issuecomment-2655497924
+
+Please keep that credit with the data.
+
+The eastern geometry — Arunachal Pradesh, 49 features — is not from that comment.
+It is derived directly from OpenStreetMap relation 2027346 ("Arunachal Pradesh"),
+taking the arc of its boundary that OSM tags `disputed_by=CN`, and simplified with
+Douglas-Peucker at 100 m. It is OSM-derived without qualification, and the ODbL
+below is the operative licence for it.
+
+The relation ids used to derive and corroborate this dataset were found by reading
+ramSeraph's india_boundary_corrector (github.com/ramSeraph/india_boundary_corrector),
+specifically packages/data/generate/rels_osm.json. That repository is released under
+the Unlicense, so no attribution is owed for the ids themselves; it is recorded here
+because it is where they came from. No geometry has been copied from it — every
+coordinate in this dataset comes from shivrajgodle's comment or from a direct query
+against OpenStreetMap — but any OSM-derived data taken from that project in future
+would be ODbL on the same terms as the rest of this file.
+
+
+ATTRIBUTION
+-----------
+
+Credit OpenStreetMap wherever the boundary is shown:
+
+    India boundary: © OpenStreetMap contributors (ODbL), partly hand-carried
+
+The Leaflet layer factories in this package set this attribution by default, so
+an application using them is compliant without further action.
+
+Attributing your basemap tiles to OpenStreetMap does NOT discharge this. The
+tile credit covers the basemap imagery; this is a separate extract of the same
+database, drawn as a separate layer.
+
+
+PROVENANCE, STATED PRECISELY
+----------------------------
+
+The 116 features in this dataset are not uniform in origin, and the difference is
+recorded per feature in `properties.source`. This matters for licensing, so it is
+spelled out here rather than left to the README:
+
+  111 features tagged "osm"
+      OpenStreetMap independently places a boundary along these. 93 of the 116 sit
+      within a metre of OSM's own geometry. These are OSM-derived, and the ODbL
+      above is the operative licence for them.
+
+  5 features tagged "hand"
+      OpenStreetMap has no boundary there — the nearest is 13.3 km away at best,
+      75.8 km at worst. All five are in the far north-west: four along the northern
+      edge of Gilgit-Baltistan facing the Wakhan corridor, one in northern Aksai
+      Chin. Their provenance is the coordinate list shivrajgodle
+      (github.com/shivrajgodle) posted to Leaflet/Leaflet#8943 in February 2025.
+      They most likely worked from OSM, but that is an assumption, not a record.
+
+      They are offered under ODbL along with the rest, conservatively, on that
+      assumption. If the assumption is wrong, the licence is stricter than it
+      needed to be rather than looser.
+
+
+CORRECTION TO AN EARLIER VERSION OF THIS FILE
+---------------------------------------------
+
+This section previously read "36 features tagged osm / 31 features tagged hand",
+and described the hand features as having no OSM counterpart because the northern
+and eastern claim lines were absent from OpenStreetMap.
+
+That was wrong, and it is corrected above. OpenStreetMap holds that geometry as
+`boundary=disputed` relations — 7935380 (Trans-Karakoram Tract), 2713465 (Aksai
+Chin) and 7935425 (Demchok Eastern Sector), each tagged `claimed_by=IN` and
+`controlled_by=CN`. The tool that produced the tags had been querying for *ways*
+carrying `claimed_by` within a bounding box; in all three relations that tag is on
+the relation and the member ways carry `disputed_by` instead, so the query could
+not see them. Once the relations were added to the reference set, 26 features moved
+from "hand" to "osm", 22 of them sitting exactly on OSM's own nodes.
+
+This matters for licensing and not only for accuracy: the earlier text described
+26 features as being of uncertain origin when they are in fact plainly OSM-derived,
+and it is the ODbL — not an assumption about what shivrajgodle worked from — that
+governs them.
+
+What remains true, and what the earlier text conflated this with: openstreetmap-carto
+renders `boundary = 'administrative'` only, so it does not draw those relations. The
+geometry is in the OSM database but not on the OSM map.
+
+
+WHAT THIS LICENCE DOES NOT SAY
+------------------------------
+
+  * It is NOT an endorsement by OpenStreetMap, by the OpenStreetMap Foundation,
+    or by any OSM contributor, of the boundary depicted here. ODbL is a licence
+    on data, not an opinion about it. OSM's own default rendering deliberately
+    shows administrative control rather than claims, which is why this overlay
+    exists at all. Do not represent the attribution above as OSM agreeing with
+    this depiction.
+
+  * It says nothing about the 31 "hand" features being accurate. They are
+    unverified. `properties.source` exists so that a project which cannot accept
+    unverified geometry can identify and filter them.
+
+  * It is not a statement about which depiction of this region is correct, or
+    lawful, anywhere. This dataset follows the Survey of India depiction. Other
+    states depict the region differently. Whether that is the right choice for a
+    given application, in a given jurisdiction, is a question for that
+    application's own counsel.

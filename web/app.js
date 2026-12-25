@@ -1,21 +1,22 @@
 const CONFLICT_DATA_URL = "/api/conflicts";
 const COUNTRY_DATA_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson";
+const INDIA_BOUNDARY_URL = "/data/india-boundary.geojson";
 
 const blocMembership = {
   NATO: {
-    color: "#55bfe9",
+    color: "#91b9c8",
     countries: new Set("ALB BEL BGR CAN HRV CZE DNK EST FIN FRA DEU GRC HUN ISL ITA LVA LTU LUX MNE NLD MKD NOR POL PRT ROU SVK SVN ESP SWE TUR GBR USA".split(" ")),
   },
   "African Union": {
-    color: "#e0ad56",
+    color: "#ddbd86",
     countries: new Set("DZA AGO BEN BWA BFA BDI CPV CMR CAF TCD COM COG COD CIV DJI EGY GNQ ERI SWZ ETH GAB GMB GHA GIN GNB KEN LSO LBR LBY MDG MWI MLI MRT MUS MAR MOZ NAM NER NGA RWA STP SEN SYC SLE SOM ZAF SSD SDN TZA TGO TUN UGA ZMB ZWE".split(" ")),
   },
   ASEAN: {
-    color: "#4dccad",
+    color: "#91c6ae",
     countries: new Set("BRN KHM IDN LAO MYS MMR PHL SGP THA TLS VNM".split(" ")),
   },
   Mercosur: {
-    color: "#c18bfa",
+    color: "#b6a0c6",
     countries: new Set("ARG BOL BRA PRY URY".split(" ")),
   },
 };
@@ -26,6 +27,10 @@ const ALLOWED_SOURCE_HOSTS = [
   "crisisgroup.org",
   "reuters.com", "reutersagency.com",
   "apnews.com", "ap.org",
+  "cfr.org", "consilium.europa.eu", "undocs.org",
+  "un.org", "ohchr.org", "amnesty.org", "ochaopt.org",
+  "gov.uk", "state.gov", "crsreports.congress.gov", "dni.gov",
+  "github.com", "openstreetmap.org",
 ];
 
 const elements = {
@@ -109,13 +114,19 @@ function renderBackers(list, backers) {
   list.replaceChildren();
   if (!Array.isArray(backers) || backers.length === 0) {
     const item = document.createElement("li");
-    item.textContent = "No source-reviewed countries recorded.";
+    item.textContent = "No state backers documented in the cited sources.";
     list.append(item);
     return;
   }
-  for (const country of backers) {
+  for (const backer of backers) {
     const item = document.createElement("li");
-    item.textContent = country;
+    const country = document.createElement("strong");
+    country.className = "backer-country";
+    country.textContent = backer.country || "Unspecified";
+    const detail = document.createElement("span");
+    detail.className = "backer-detail";
+    detail.textContent = backer.detail || "";
+    item.append(country, detail);
     list.append(item);
   }
 }
@@ -181,14 +192,15 @@ function selectConflict(id, focus = true) {
     conflict.background || "Historical context has not been added to this source-reviewed record.";
   appendSourceLinks(document.getElementById("background-sources"), conflict.backgroundSources);
   document.getElementById("status-copy").textContent =
-    conflict.currentStatus || "Live headlines are separate reporting signals, not a verified conflict-status assessment.";
+    conflict.currentStatus || "A reviewed status summary is not available.";
+  appendSourceLinks(document.getElementById("status-sources"), conflict.statusSources);
   renderHeadlines(conflict);
 
   const freshness = document.getElementById("record-freshness");
-  freshness.className = "record-freshness needs-review";
+  freshness.className = `record-freshness${conflict.recordStatus !== "source-reviewed" ? " needs-review" : ""}`;
   freshness.textContent = conflict.recordStatus === "needs_review"
     ? "Conflict record needs source review. Latest headlines are drawn separately from approved live feeds."
-    : `Record last reviewed: ${formatDate(conflict.reviewedAt)}.`;
+    : `Brief last reviewed ${formatDate(conflict.reviewedAt)}. Headlines update from the live feeds above.`;
 
   for (const button of elements.conflictList.querySelectorAll(".conflict-row")) {
     button.setAttribute("aria-pressed", String(button.dataset.id === conflict.id));
@@ -268,9 +280,9 @@ function countryCode(feature) {
 }
 
 function polygonColor(feature) {
-  if (!elements.blocToggle.checked) return "rgba(26, 42, 53, 0.9)";
+  if (!elements.blocToggle.checked) return "#d8dfd5";
   const bloc = blocMembership[selectedBloc];
-  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "rgba(26, 42, 53, 0.34)";
+  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "#d8dfd5";
 }
 
 function refreshBlocLayer() {
@@ -300,27 +312,46 @@ async function loadConflictData() {
 }
 
 async function loadCountryData() {
-  const response = await fetch(COUNTRY_DATA_URL, { cache: "force-cache" });
-  if (!response.ok) throw new Error(`Country boundaries returned HTTP ${response.status}`);
-  const data = await response.json();
-  if (!Array.isArray(data.features)) throw new Error("Country boundary data is invalid.");
-  return data.features;
+  const [countryResponse, indiaResponse] = await Promise.all([
+    fetch(COUNTRY_DATA_URL, { cache: "force-cache" }),
+    fetch(INDIA_BOUNDARY_URL, { cache: "force-cache" }),
+  ]);
+  if (!countryResponse.ok) throw new Error(`Country boundaries returned HTTP ${countryResponse.status}`);
+  if (!indiaResponse.ok) throw new Error(`India boundary data returned HTTP ${indiaResponse.status}`);
+  const [countries, indiaBoundary] = await Promise.all([
+    countryResponse.json(),
+    indiaResponse.json(),
+  ]);
+  if (!Array.isArray(countries.features)) throw new Error("Country boundary data is invalid.");
+  if (!Array.isArray(indiaBoundary.features)) throw new Error("India boundary data is invalid.");
+  return { countries: countries.features, indiaBoundary: indiaBoundary.features };
 }
 
-function initializeGlobe(countries) {
+function initializeGlobe({ countries, indiaBoundary }) {
   if (typeof window.Globe !== "function") throw new Error("The 3D globe library did not load.");
+  const indiaClaimPaths = indiaBoundary
+    .filter((feature) => feature.geometry?.type === "LineString")
+    .map((feature) => ({ coords: feature.geometry.coordinates }));
+
   globe = window.Globe()(elements.globe)
-    .backgroundColor("rgba(0, 0, 0, 0)")
-    .showAtmosphere(true)
-    .atmosphereColor("#46b6e7")
-    .atmosphereAltitude(0.16)
+    .backgroundColor("#e8f0f1")
+    .showAtmosphere(false)
     .polygonsData(countries)
     .polygonCapColor(polygonColor)
-    .polygonSideColor(() => "rgba(42, 100, 128, 0.2)")
-    .polygonStrokeColor(() => "rgba(102, 162, 190, 0.26)")
-    .polygonAltitude(0.006)
+    .polygonSideColor(() => "rgba(98, 126, 118, 0.12)")
+    .polygonStrokeColor(() => "rgba(94, 111, 104, 0.48)")
+    .polygonAltitude(0.002)
     .polygonLabel((feature) => feature.properties?.ADMIN || "Country")
     .polygonsTransitionDuration(250)
+    .pathsData(indiaClaimPaths)
+    .pathPoints((path) => path.coords)
+    .pathPointLat((point) => point[1])
+    .pathPointLng((point) => point[0])
+    .pathPointAlt(() => 0.012)
+    .pathColor(() => "#b85f17")
+    .pathStroke(1.25)
+    .pathResolution(2)
+    .pathTransitionDuration(0)
     .htmlElementsData(conflicts)
     .htmlLat((item) => item.lat)
     .htmlLng((item) => item.lng)
@@ -339,9 +370,13 @@ function initializeGlobe(countries) {
       return marker;
     });
 
-  globe.pointOfView({ lat: 19, lng: 8, altitude: 2.25 }, 0);
-  globe.controls().autoRotate = true;
-  globe.controls().autoRotateSpeed = 0.16;
+  const globeMaterial = globe.globeMaterial();
+  globeMaterial.color.set("#e5e3d8");
+  globeMaterial.emissive.set("#3a4b4b");
+  globeMaterial.emissiveIntensity = 0.08;
+  globeMaterial.shininess = 5;
+  globe.pointOfView({ lat: 22, lng: 74, altitude: 2.25 }, 0);
+  globe.controls().autoRotate = false;
   globe.controls().enableDamping = true;
   refreshBlocLayer();
 }
@@ -380,7 +415,7 @@ function bindEvents() {
   document.getElementById("zoom-in").addEventListener("click", () => changeZoom(0.78));
   document.getElementById("zoom-out").addEventListener("click", () => changeZoom(1.28));
   document.getElementById("reset-view").addEventListener("click", () => {
-    if (globe) globe.pointOfView({ lat: 19, lng: 8, altitude: 2.25 }, 850);
+    if (globe) globe.pointOfView({ lat: 22, lng: 74, altitude: 2.25 }, 850);
   });
 }
 

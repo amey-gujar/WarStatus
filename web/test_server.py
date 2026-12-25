@@ -1,5 +1,7 @@
 import unittest
+import json
 from unittest.mock import patch
+from pathlib import Path
 
 import server
 
@@ -86,6 +88,45 @@ class FeedReaderTests(unittest.TestCase):
             [headline["title"] for headline in eastern_europe["headlines"]],
             ["Ukraine update 23", "Ukraine update 22", "Ukraine update 21"],
         )
+
+
+class ConflictCatalogTests(unittest.TestCase):
+    def test_every_dossier_has_reviewed_parties_context_status_and_sources(self):
+        with server.CATALOG_PATH.open(encoding="utf-8") as catalog_file:
+            catalog = json.load(catalog_file)
+
+        self.assertGreaterEqual(len(catalog["conflicts"]), 6)
+        for conflict in catalog["conflicts"]:
+            with self.subTest(conflict=conflict["id"]):
+                self.assertEqual(conflict["recordStatus"], "source-reviewed")
+                self.assertTrue(conflict["reviewedAt"])
+                self.assertTrue(conflict["sideA"]["primary"])
+                self.assertTrue(conflict["sideB"]["primary"])
+                self.assertTrue(conflict["sideA"]["backers"])
+                self.assertTrue(conflict["sideB"]["backers"])
+                self.assertGreater(len(conflict["background"]), 80)
+                self.assertTrue(conflict["currentStatus"])
+                for sources in (
+                    conflict["sideA"]["sources"],
+                    conflict["sideB"]["sources"],
+                    conflict["backgroundSources"],
+                    conflict["statusSources"],
+                ):
+                    self.assertTrue(sources)
+
+    def test_india_claim_overlay_includes_aksai_chin_extent(self):
+        boundary_path = Path(server.WEB_DIR, "data", "india-boundary.geojson")
+        with boundary_path.open(encoding="utf-8") as boundary_file:
+            boundary = json.load(boundary_file)
+
+        points = [
+            point
+            for feature in boundary["features"]
+            if feature["geometry"]["type"] == "LineString"
+            for point in feature["geometry"]["coordinates"]
+        ]
+        self.assertTrue(any(77 < longitude < 81 and 34 < latitude < 36 for longitude, latitude in points))
+        self.assertTrue(any(longitude > 95 and latitude > 27 for longitude, latitude in points))
 
 
 if __name__ == "__main__":
