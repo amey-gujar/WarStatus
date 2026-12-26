@@ -1,6 +1,5 @@
 const CONFLICT_DATA_URL = "/api/conflicts";
-const COUNTRY_DATA_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson";
-const INDIA_BOUNDARY_URL = "/data/india-boundary.geojson";
+const COUNTRY_DATA_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_admin_0_countries.geojson";
 
 const blocMembership = {
   NATO: {
@@ -35,6 +34,7 @@ const ALLOWED_SOURCE_HOSTS = [
 
 const elements = {
   globe: document.getElementById("globe"),
+  sky: document.getElementById("sky-canvas"),
   mapStatus: document.getElementById("map-status"),
   conflictList: document.getElementById("conflict-list"),
   conflictSearch: document.getElementById("conflict-search"),
@@ -53,6 +53,7 @@ let selectedConflictId = null;
 let selectedBloc = "NATO";
 let globeReady = false;
 let toastTimer;
+const countryCapMaterials = new Map();
 
 function setStatus(message, visible = true) {
   elements.mapStatus.textContent = message;
@@ -237,7 +238,7 @@ function createConflictRow(conflict) {
 }
 
 function renderConflictList(query = "") {
-  const normalized = query.trim().toLocaleLowerCase();
+  const normalized = String(query).slice(0, 80).trim().toLocaleLowerCase();
   const filtered = conflicts.filter((conflict) =>
     `${conflict.name} ${conflict.region || ""}`.toLocaleLowerCase().includes(normalized)
   );
@@ -280,14 +281,118 @@ function countryCode(feature) {
 }
 
 function polygonColor(feature) {
-  if (!elements.blocToggle.checked) return "#d8dfd5";
+  if (!elements.blocToggle.checked) return "#3b5b69";
   const bloc = blocMembership[selectedBloc];
-  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "#d8dfd5";
+  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "#304c5a";
+}
+
+function countryCapMaterial(feature) {
+  const code = countryCode(feature);
+  if (countryCapMaterials.has(code)) return countryCapMaterials.get(code);
+  const material = globe.globeMaterial().clone();
+  material.color.set(polygonColor(feature));
+  material.transparent = false;
+  material.opacity = 1;
+  material.depthWrite = true;
+  material.emissive.set("#102631");
+  material.emissiveIntensity = 0.18;
+  countryCapMaterials.set(code, material);
+  return material;
+}
+
+function initializeStarfield() {
+  const canvas = elements.sky;
+  const context = canvas?.getContext("2d");
+  if (!context) return;
+
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let stars = [];
+  let meteors = [];
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let nextMeteorAt = 1600;
+
+  function resize() {
+    const bounds = canvas.getBoundingClientRect();
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = bounds.width;
+    height = bounds.height;
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    stars = Array.from({ length: Math.min(220, Math.ceil(width * height / 4300)) }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: Math.random() * 1.2 + 0.25,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.0015 + 0.0004,
+    }));
+    if (motionPreference.matches) draw(0);
+  }
+
+  function draw(time) {
+    context.clearRect(0, 0, width, height);
+    for (const star of stars) {
+      const pulse = 0.25 + (Math.sin(time * star.speed + star.phase) + 1) * 0.3;
+      context.beginPath();
+      context.fillStyle = `rgba(183, 220, 255, ${pulse})`;
+      context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    if (!motionPreference.matches && time >= nextMeteorAt && meteors.length < 2) {
+      meteors.push({
+        x: Math.random() * width * 0.85,
+        y: Math.random() * height * 0.42,
+        age: 0,
+        lifetime: 1600 + Math.random() * 700,
+        speed: 0.14 + Math.random() * 0.2,
+        angle: Math.PI * (0.13 + Math.random() * 0.12),
+      });
+      nextMeteorAt = time + 1800 + Math.random() * 2800;
+    }
+
+    meteors = meteors.filter((meteor) => {
+      const delta = Math.min(40, Math.max(0, time - (meteor.lastTime || time)));
+      meteor.lastTime = time;
+      meteor.age += delta;
+      meteor.x += Math.cos(meteor.angle) * meteor.speed * delta;
+      meteor.y += Math.sin(meteor.angle) * meteor.speed * delta;
+      const alpha = Math.max(0, 1 - meteor.age / meteor.lifetime);
+      const tail = 52;
+      const gradient = context.createLinearGradient(
+        meteor.x - Math.cos(meteor.angle) * tail,
+        meteor.y - Math.sin(meteor.angle) * tail,
+        meteor.x,
+        meteor.y,
+      );
+      gradient.addColorStop(0, "rgba(109, 174, 255, 0)");
+      gradient.addColorStop(1, `rgba(219, 239, 255, ${alpha * 0.9})`);
+      context.beginPath();
+      context.moveTo(meteor.x - Math.cos(meteor.angle) * tail, meteor.y - Math.sin(meteor.angle) * tail);
+      context.lineTo(meteor.x, meteor.y);
+      context.strokeStyle = gradient;
+      context.lineWidth = 1.4;
+      context.stroke();
+      return meteor.age < meteor.lifetime;
+    });
+
+    if (!motionPreference.matches) window.requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+  if (motionPreference.matches) draw(0);
+  else window.requestAnimationFrame(draw);
 }
 
 function refreshBlocLayer() {
   if (!globe) return;
-  globe.polygonCapColor(polygonColor);
+  for (const [code, material] of countryCapMaterials) {
+    const feature = globe.polygonsData().find((item) => countryCode(item) === code);
+    if (feature) material.color.set(polygonColor(feature));
+  }
   for (const chip of document.querySelectorAll(".bloc-chip")) {
     const active = chip.dataset.bloc === selectedBloc;
     chip.classList.toggle("active", active);
@@ -312,50 +417,59 @@ async function loadConflictData() {
 }
 
 async function loadCountryData() {
-  const [countryResponse, indiaResponse] = await Promise.all([
-    fetch(COUNTRY_DATA_URL, { cache: "force-cache" }),
-    fetch(INDIA_BOUNDARY_URL, { cache: "force-cache" }),
-  ]);
+  const countryResponse = await fetch(COUNTRY_DATA_URL, { cache: "force-cache" });
   if (!countryResponse.ok) throw new Error(`Country boundaries returned HTTP ${countryResponse.status}`);
-  if (!indiaResponse.ok) throw new Error(`India boundary data returned HTTP ${indiaResponse.status}`);
-  const [countries, indiaBoundary] = await Promise.all([
-    countryResponse.json(),
-    indiaResponse.json(),
-  ]);
+  const countries = await countryResponse.json();
   if (!Array.isArray(countries.features)) throw new Error("Country boundary data is invalid.");
-  if (!Array.isArray(indiaBoundary.features)) throw new Error("India boundary data is invalid.");
-  return { countries: countries.features, indiaBoundary: indiaBoundary.features };
+  const kashmirClaim = {
+    type: "Feature",
+    properties: {
+      ADMIN: "India",
+      ADM0_A3: "IND",
+      WARSTATUS_CLAIM_FILL: true,
+    },
+    geometry: {
+      type: "Polygon",
+      coordinates: [[
+        [73.74, 34.30],
+        [74.18, 34.76],
+        [75.75, 34.51],
+        [76.87, 34.66],
+        [77.84, 35.49],
+        [78.92, 34.32],
+        [79.21, 32.99],
+        [78.46, 32.62],
+        [77.78, 32.72],
+        [76.40, 32.62],
+        [75.26, 32.27],
+        [74.45, 32.77],
+        [74.10, 33.44],
+        [73.74, 34.30],
+      ]],
+    },
+  };
+  return [...countries.features, kashmirClaim];
 }
 
-function initializeGlobe({ countries, indiaBoundary }) {
+function initializeGlobe(countries) {
   if (typeof window.Globe !== "function") throw new Error("The 3D globe library did not load.");
-  const indiaClaimPaths = indiaBoundary
-    .filter((feature) => feature.geometry?.type === "LineString")
-    .map((feature) => ({ coords: feature.geometry.coordinates }));
 
   globe = window.Globe()(elements.globe)
-    .backgroundColor("#e8f0f1")
-    .showAtmosphere(false)
+    .backgroundColor("rgba(0, 0, 0, 0)")
+    .showAtmosphere(true)
+    .atmosphereColor("#68a8ff")
+    .atmosphereAltitude(0.16)
     .polygonsData(countries)
-    .polygonCapColor(polygonColor)
-    .polygonSideColor(() => "rgba(98, 126, 118, 0.12)")
-    .polygonStrokeColor(() => "rgba(94, 111, 104, 0.48)")
-    .polygonAltitude(0.002)
+    .polygonCapMaterial(countryCapMaterial)
+    .polygonSideColor(() => "#183440")
+    .polygonStrokeColor((feature) => feature.properties?.WARSTATUS_CLAIM_FILL ? null : "#34515f")
+    .polygonAltitude((feature) => feature.properties?.WARSTATUS_CLAIM_FILL ? 0.0024 : 0.002)
     .polygonLabel((feature) => feature.properties?.ADMIN || "Country")
     .polygonsTransitionDuration(250)
-    .pathsData(indiaClaimPaths)
-    .pathPoints((path) => path.coords)
-    .pathPointLat((point) => point[1])
-    .pathPointLng((point) => point[0])
-    .pathPointAlt(() => 0.012)
-    .pathColor(() => "#b85f17")
-    .pathStroke(1.25)
-    .pathResolution(2)
-    .pathTransitionDuration(0)
     .htmlElementsData(conflicts)
     .htmlLat((item) => item.lat)
     .htmlLng((item) => item.lng)
-    .htmlAltitude(0.03)
+    .htmlAltitude(0.004)
     .htmlElement((item) => {
       const marker = document.createElement("button");
       marker.type = "button";
@@ -371,14 +485,44 @@ function initializeGlobe({ countries, indiaBoundary }) {
     });
 
   const globeMaterial = globe.globeMaterial();
-  globeMaterial.color.set("#e5e3d8");
-  globeMaterial.emissive.set("#3a4b4b");
-  globeMaterial.emissiveIntensity = 0.08;
-  globeMaterial.shininess = 5;
+  globeMaterial.color.set("#0b2c43");
+  globeMaterial.specular.set("#0a2230");
+  globeMaterial.emissive.set("#06111c");
+  globeMaterial.emissiveIntensity = 0.3;
+  globeMaterial.shininess = 8;
+  addOceanMotion(globeMaterial);
   globe.pointOfView({ lat: 22, lng: 74, altitude: 2.25 }, 0);
   globe.controls().autoRotate = false;
   globe.controls().enableDamping = true;
   refreshBlocLayer();
+}
+
+function addOceanMotion(material) {
+  const timeUniform = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.warstatusTime = timeUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWarstatusOceanPosition;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWarstatusOceanPosition = normalize(position);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float warstatusTime;\nvarying vec3 vWarstatusOceanPosition;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         float waveA = sin(dot(vWarstatusOceanPosition, vec3(0.63, 0.34, 0.69)) * 1.35 + warstatusTime * 0.34);
+         float waveB = cos(dot(vWarstatusOceanPosition, vec3(-0.27, 0.91, 0.31)) * 1.55 - warstatusTime * 0.24);
+         diffuseColor.rgb *= 1.0 + waveA * waveB * 0.008;`,
+      );
+  };
+  material.customProgramCacheKey = () => "warstatus-ocean-swell-v1";
+  material.needsUpdate = true;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const animate = (time) => {
+    timeUniform.value = time * 0.00018;
+    if (!document.hidden) window.requestAnimationFrame(animate);
+    else document.addEventListener("visibilitychange", () => window.requestAnimationFrame(animate), { once: true });
+  };
+  window.requestAnimationFrame(animate);
 }
 
 function changeZoom(factor) {
@@ -389,7 +533,10 @@ function changeZoom(factor) {
 }
 
 function bindEvents() {
-  elements.conflictSearch.addEventListener("input", (event) => renderConflictList(event.target.value));
+  elements.conflictSearch.addEventListener("input", (event) => {
+    event.target.value = event.target.value.slice(0, 80);
+    renderConflictList(event.target.value);
+  });
   elements.blocToggle.addEventListener("change", refreshBlocLayer);
   document.querySelectorAll(".bloc-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -421,6 +568,7 @@ function bindEvents() {
 
 async function start() {
   bindEvents();
+  initializeStarfield();
   const conflictRequest = Promise.allSettled([loadConflictData()]);
   try {
     const countries = await loadCountryData();

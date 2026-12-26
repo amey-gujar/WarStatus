@@ -6,3 +6,8 @@ services:
     buildCommand: python -m py_compile web/server.py
     startCommand: python web/server.py
     healthCheckPath: /health
+    envVars:
+      - key: WARSTATUS_ALLOWED_ORIGINS
+        value: https://warstatus.onrender.com
+      - key: WARSTATUS_TRUST_PROXY
+        value: "1"

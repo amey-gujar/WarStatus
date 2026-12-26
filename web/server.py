@@ -1,7 +1,9 @@
 import concurrent.futures
+import collections
 import datetime as dt
 import email.utils
 import html
+import ipaddress
 import json
 import os
 import re
@@ -18,7 +20,11 @@ from pathlib import Path
 WEB_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = WEB_DIR / "data" / "conflicts.json"
 CACHE_SECONDS = 900
+PAYLOAD_CACHE_SECONDS = 60
 MAX_FEED_BYTES = 1_000_000
+MAX_FEED_ITEMS = 2_000
+API_RATE_LIMIT = 90
+API_RATE_WINDOW_SECONDS = 60
 
 FEED_SOURCES = (
     {
@@ -55,6 +61,11 @@ FEED_SOURCES = (
 
 _feed_cache = {}
 _cache_lock = threading.Lock()
+_feed_locks = {source["id"]: threading.Lock() for source in FEED_SOURCES}
+_payload_cache = {"cachedAt": 0, "result": None}
+_payload_lock = threading.Lock()
+_rate_limits = collections.OrderedDict()
+_rate_limit_lock = threading.Lock()
 
 
 def _host_is_allowed(url, allowed_hosts):
@@ -64,6 +75,8 @@ def _host_is_allowed(url, allowed_hosts):
         return (
             parsed.scheme == "https"
             and parsed.port in (None, 443)
+            and not parsed.username
+            and not parsed.password
             and any(host == domain or host.endswith("." + domain) for domain in allowed_hosts)
         )
     except ValueError:
@@ -111,7 +124,8 @@ def _read_feed(source):
         feed_url,
         headers={"User-Agent": "WarStatus/0.1 (+conflict-news dashboard)"},
     )
-    with urllib.request.urlopen(request, timeout=12) as response:
+    opener = urllib.request.build_opener(_ApprovedRedirectHandler(source["hosts"]))
+    with opener.open(request, timeout=12) as response:
         if not _host_is_allowed(response.geturl(), source["hosts"]):
             raise ValueError("Feed redirected outside the approved publisher domain.")
         body = response.read(MAX_FEED_BYTES + 1)
@@ -120,10 +134,10 @@ def _read_feed(source):
 
     root = ET.fromstring(body)
     items = []
-    for item in root.findall(".//item"):
-        title = _clean_text(item.findtext("title"))
-        link = _clean_text(item.findtext("link"))
-        description = _clean_text(item.findtext("description"))
+    for item in root.findall(".//item")[:MAX_FEED_ITEMS]:
+        title = _clean_text(item.findtext("title"))[:500]
+        link = _clean_text(item.findtext("link"))[:2048]
+        description = _clean_text(item.findtext("description"))[:2000]
         if not title or not _host_is_allowed(link, source["hosts"]):
             continue
         items.append(
@@ -147,27 +161,97 @@ def _read_feed(source):
 
 
 def _get_feed(source, force_refresh=False):
+    source_id = source["id"]
+    with _cache_lock:
+        source_lock = _feed_locks.setdefault(source_id, threading.Lock())
+    with source_lock:
+        now = time.monotonic()
+        with _cache_lock:
+            cached = _feed_cache.get(source_id)
+            if cached and not force_refresh and now - cached["cachedAt"] < CACHE_SECONDS:
+                return cached["result"]
+
+        try:
+            result = _read_feed(source)
+        except (urllib.error.URLError, TimeoutError, OSError, ET.ParseError, ValueError) as exc:
+            result = {
+                "sourceId": source_id,
+                "name": source["name"],
+                "status": "unavailable",
+                "checkedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "message": str(exc) if isinstance(exc, ValueError) else "The source could not be reached.",
+                "items": [],
+            }
+
+        with _cache_lock:
+            _feed_cache[source_id] = {"cachedAt": now, "result": result}
+        return result
+
+
+class _ApprovedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allowed_hosts):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        if not _host_is_allowed(new_url, self.allowed_hosts):
+            raise ValueError("Feed redirect destination is outside the approved publisher domain.")
+        return super().redirect_request(request, file_pointer, code, message, headers, new_url)
+
+
+def _cached_payload():
+    with _payload_lock:
+        now = time.monotonic()
+        if (
+            _payload_cache["result"] is not None
+            and now - _payload_cache["cachedAt"] < PAYLOAD_CACHE_SECONDS
+        ):
+            return _payload_cache["result"]
+        result = build_payload()
+        _payload_cache.update(cachedAt=now, result=result)
+        return result
+
+
+def _allowed_origins():
+    configured = os.environ.get("WARSTATUS_ALLOWED_ORIGINS")
+    if configured is None:
+        configured = "https://warstatus.onrender.com,http://127.0.0.1:8000,http://localhost:8000"
+    return {origin.strip().rstrip("/") for origin in configured.split(",") if origin.strip()}
+
+
+def _origin_is_allowed(origin):
+    return origin in _allowed_origins()
+
+
+def _client_address(handler):
+    if os.environ.get("WARSTATUS_TRUST_PROXY") == "1":
+        forwarded = handler.headers.get("X-Forwarded-For", "")
+        for candidate in reversed(forwarded.split(",")):
+            try:
+                return str(ipaddress.ip_address(candidate.strip()))
+            except ValueError:
+                continue
+    return handler.client_address[0]
+
+
+def _rate_limited(client):
     now = time.monotonic()
-    with _cache_lock:
-        cached = _feed_cache.get(source["id"])
-        if cached and not force_refresh and now - cached["cachedAt"] < CACHE_SECONDS:
-            return cached["result"]
-
-    try:
-        result = _read_feed(source)
-    except (urllib.error.URLError, TimeoutError, OSError, ET.ParseError, ValueError) as exc:
-        result = {
-            "sourceId": source["id"],
-            "name": source["name"],
-            "status": "unavailable",
-            "checkedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
-            "message": str(exc) if isinstance(exc, ValueError) else "The source could not be reached.",
-            "items": [],
-        }
-
-    with _cache_lock:
-        _feed_cache[source["id"]] = {"cachedAt": now, "result": result}
-    return result
+    cutoff = now - API_RATE_WINDOW_SECONDS
+    with _rate_limit_lock:
+        requests = _rate_limits.get(client)
+        if requests is None:
+            requests = collections.deque()
+            _rate_limits[client] = requests
+        else:
+            _rate_limits.move_to_end(client)
+        while len(_rate_limits) > 5_000:
+            _rate_limits.popitem(last=False)
+        while requests and requests[0] <= cutoff:
+            requests.popleft()
+        if len(requests) >= API_RATE_LIMIT:
+            return True
+        requests.append(now)
+        return False
 
 
 def build_payload(force_refresh=False):
@@ -212,11 +296,47 @@ def build_payload(force_refresh=False):
 
 
 class WarStatusHandler(SimpleHTTPRequestHandler):
+    server_version = "WarStatus"
+    sys_version = ""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
 
+    def end_headers(self):
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' https://unpkg.com; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://unpkg.com; "
+            "connect-src 'self' https://raw.githubusercontent.com; font-src 'self' data:; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; "
+            "form-action 'self'; worker-src 'self' blob:",
+        )
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("X-Permitted-Cross-Domain-Policies", "none")
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        super().end_headers()
+
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/conflicts":
+            origin = self.headers.get("Origin")
+            if origin and not _origin_is_allowed(origin):
+                self.send_error(403, "Origin is not allowed.")
+                return
+        if path in ("/api/conflicts", "/health"):
+            if _rate_limited(_client_address(self)):
+                response = b'{"error":"Too many requests. Try again shortly."}'
+                self.send_response(429)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Retry-After", str(API_RATE_WINDOW_SECONDS))
+                self.send_header("Content-Length", str(len(response)))
+                self.end_headers()
+                self.wfile.write(response)
+                return
         if path == "/health":
             response = b'{"status":"ok"}'
             self.send_response(200)
@@ -228,7 +348,7 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
         if path != "/api/conflicts":
             return super().do_GET()
         try:
-            payload = build_payload()
+            payload = _cached_payload()
             response = json.dumps(payload, ensure_ascii=True).encode("utf-8")
         except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
             self.log_error("WarStatus API failed: %s", exc)
@@ -242,10 +362,35 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
         self.wfile.write(response)
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    request_queue_size = 64
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs):
+        self._request_slots = threading.BoundedSemaphore(32)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._request_slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_slots.release()
+
+
 def main():
     host = os.environ.get("WARSTATUS_HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", os.environ.get("WARSTATUS_PORT", "8000")))
-    server = ThreadingHTTPServer((host, port), WarStatusHandler)
+    server = BoundedThreadingHTTPServer((host, port), WarStatusHandler)
     print("WarStatus available at http://{}:{}".format(host, port))
     try:
         server.serve_forever()

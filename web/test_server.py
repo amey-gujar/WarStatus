@@ -1,7 +1,8 @@
 import unittest
 import json
+import http.client
+import threading
 from unittest.mock import patch
-from pathlib import Path
 
 import server
 
@@ -22,6 +23,14 @@ class FakeResponse:
 
     def geturl(self):
         return self.final_url
+
+
+class FakeOpener:
+    def __init__(self, response):
+        self.response = response
+
+    def open(self, request, timeout):
+        return self.response
 
 
 class FeedReaderTests(unittest.TestCase):
@@ -47,13 +56,29 @@ class FeedReaderTests(unittest.TestCase):
         }
         response = FakeResponse(feed, source["url"])
 
-        with patch.object(server.urllib.request, "urlopen", return_value=response):
+        with patch.object(
+            server.urllib.request, "build_opener", return_value=FakeOpener(response)
+        ):
             result = server._read_feed(source)
 
         self.assertEqual(result["status"], "live")
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["items"][0]["title"], "World update")
         self.assertEqual(result["items"][0]["url"], "https://news.example.org/story/1")
+
+    def test_feed_redirect_is_rejected_before_requesting_unapproved_host(self):
+        redirect_handler = server._ApprovedRedirectHandler(("bbc.co.uk",))
+        request = server.urllib.request.Request("https://feeds.bbc.co.uk/news.xml")
+
+        with self.assertRaises(ValueError):
+            redirect_handler.redirect_request(
+                request,
+                None,
+                302,
+                "Found",
+                {},
+                "http://127.0.0.1/admin",
+            )
 
     def test_payload_returns_three_newest_matching_headlines(self):
         source = {"id": "fixture", "name": "Fixture News"}
@@ -114,19 +139,60 @@ class ConflictCatalogTests(unittest.TestCase):
                 ):
                     self.assertTrue(sources)
 
-    def test_india_claim_overlay_includes_aksai_chin_extent(self):
-        boundary_path = Path(server.WEB_DIR, "data", "india-boundary.geojson")
-        with boundary_path.open(encoding="utf-8") as boundary_file:
-            boundary = json.load(boundary_file)
+class SecurityControlsTests(unittest.TestCase):
+    def test_cors_origin_allowlist_is_exact(self):
+        with patch.dict(
+            server.os.environ,
+            {"WARSTATUS_ALLOWED_ORIGINS": "https://warstatus.onrender.com"},
+            clear=False,
+        ):
+            self.assertTrue(server._origin_is_allowed("https://warstatus.onrender.com"))
+            self.assertFalse(server._origin_is_allowed("https://warstatus.onrender.com.attacker.test"))
+            self.assertFalse(server._origin_is_allowed("null"))
 
-        points = [
-            point
-            for feature in boundary["features"]
-            if feature["geometry"]["type"] == "LineString"
-            for point in feature["geometry"]["coordinates"]
-        ]
-        self.assertTrue(any(77 < longitude < 81 and 34 < latitude < 36 for longitude, latitude in points))
-        self.assertTrue(any(longitude > 95 and latitude > 27 for longitude, latitude in points))
+    def test_api_rate_limit_blocks_requests_after_configured_threshold(self):
+        client = "198.51.100.7"
+        with server._rate_limit_lock:
+            server._rate_limits.pop(client, None)
+        with patch.object(server, "API_RATE_LIMIT", 2):
+            self.assertFalse(server._rate_limited(client))
+            self.assertFalse(server._rate_limited(client))
+            self.assertTrue(server._rate_limited(client))
+        with server._rate_limit_lock:
+            server._rate_limits.pop(client, None)
+
+    def test_http_responses_include_security_headers(self):
+        http_server = server.BoundedThreadingHTTPServer(("127.0.0.1", 0), server.WarStatusHandler)
+        thread = threading.Thread(target=http_server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            connection = http.client.HTTPConnection("127.0.0.1", http_server.server_port, timeout=3)
+            connection.request("GET", "/health")
+            response = connection.getresponse()
+            headers = {name.lower(): value for name, value in response.getheaders()}
+            response.read()
+            connection.close()
+            self.assertEqual(response.status, 200)
+            self.assertIn("default-src 'self'", headers["content-security-policy"])
+            self.assertEqual(headers["x-frame-options"], "DENY")
+            self.assertEqual(headers["x-content-type-options"], "nosniff")
+            self.assertIn("camera=()", headers["permissions-policy"])
+            self.assertIn("max-age=31536000", headers["strict-transport-security"])
+
+            connection.request(
+                "GET",
+                "/api/conflicts",
+                headers={"Origin": "https://warstatus.onrender.com.attacker.test"},
+            )
+            rejected = connection.getresponse()
+            rejected.read()
+            self.assertEqual(rejected.status, 403)
+            self.assertIsNone(rejected.getheader("Access-Control-Allow-Origin"))
+            connection.close()
+        finally:
+            http_server.shutdown()
+            http_server.server_close()
+            thread.join(timeout=3)
 
 
 if __name__ == "__main__":

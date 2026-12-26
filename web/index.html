@@ -3,20 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f3f2ec">
+    <meta name="theme-color" content="#07111c">
     <meta name="description" content="WarStatus — a source-attributed view of conflict reporting around the world.">
     <title>WarStatus — Global Conflict Atlas</title>
-    <link rel="stylesheet" href="/styles.css">
-    <script src="https://unpkg.com/globe.gl@2.45.0/dist/globe.gl.min.js"></script>
-    <script defer src="/app.js"></script>
+    <link rel="stylesheet" href="/styles.css?v=20261226-4">
+    <script src="https://unpkg.com/globe.gl@2.45.0/dist/globe.gl.min.js" integrity="sha384-VDVnriDS91fff4Rp7stWuyYZN+SbW4AEytNtu5Sha0oGJhAfp1sb2+NzmDsN12Ty" crossorigin="anonymous"></script>
+    <script defer src="/app.js?v=20261226-4"></script>
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="/" aria-label="WarStatus home">
-        <span class="brand-mark" aria-hidden="true">W</span>
         <span class="brand-copy">
           <strong>WarStatus</strong>
-          <small>GLOBAL CONFLICT ATLAS</small>
+          <small>Global Conflict Atlas</small>
         </span>
       </a>
 
@@ -34,6 +33,7 @@
 
     <main class="atlas">
       <div class="map-stage">
+        <canvas id="sky-canvas" aria-hidden="true"></canvas>
         <div id="globe" role="img" aria-label="Interactive 3D world globe with conflict markers"></div>
         <div class="map-vignette" aria-hidden="true"></div>
         <div class="map-status" id="map-status" role="status">Loading map and approved source feeds…</div>
@@ -48,7 +48,7 @@
           </div>
           <label class="search-box">
             <span aria-hidden="true">⌕</span>
-            <input id="conflict-search" type="search" placeholder="Find a region…" autocomplete="off">
+            <input id="conflict-search" type="search" placeholder="Find a region…" autocomplete="off" maxlength="80">
           </label>
           <p class="catalog-note" id="catalog-note"></p>
           <div class="conflict-list" id="conflict-list"></div>
@@ -96,15 +96,6 @@
           </div>
           <p class="record-freshness" id="record-freshness"></p>
         </section>
-
-        <aside class="map-key" aria-label="India boundary map note">
-          <span class="india-line-swatch" aria-hidden="true"></span>
-          <span>
-            <strong>India's claimed boundary</strong>
-            <small>Disputed borders are not universally recognized.</small>
-            <small><a href="https://github.com/lux-in-tenebris-lucet/leaflet-india-boundary" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL), partly hand-carried</a></small>
-          </span>
-        </aside>
 
         <div class="map-controls glass-panel" aria-label="Globe controls">
           <button class="icon-button" id="zoom-in" type="button" aria-label="Zoom in">+</button>
