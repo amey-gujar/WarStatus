@@ -66,6 +66,21 @@ class FeedReaderTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["title"], "World update")
         self.assertEqual(result["items"][0]["url"], "https://news.example.org/story/1")
 
+    def test_read_feed_rejects_doctype_xml(self):
+        feed = b'<?xml version="1.0"?><!DOCTYPE foo><rss><channel></channel></rss>'
+        source = {
+            "id": "test",
+            "name": "Example News",
+            "url": "https://feeds.example.org/rss.xml",
+            "hosts": ("example.org",),
+        }
+        response = FakeResponse(feed, source["url"])
+        with patch.object(
+            server.urllib.request, "build_opener", return_value=FakeOpener(response)
+        ):
+            with self.assertRaises(ValueError):
+                server._read_feed(source)
+
     def test_feed_redirect_is_rejected_before_requesting_unapproved_host(self):
         redirect_handler = server._ApprovedRedirectHandler(("bbc.co.uk",))
         request = server.urllib.request.Request("https://feeds.bbc.co.uk/news.xml")
@@ -189,6 +204,13 @@ class SecurityControlsTests(unittest.TestCase):
             self.assertEqual(rejected.status, 403)
             self.assertIsNone(rejected.getheader("Access-Control-Allow-Origin"))
             connection.close()
+
+            for blocked_path in ("/server.py", "/test_server.py", "/data/", "/data/conflicts.json"):
+                connection.request("GET", blocked_path)
+                blocked_resp = connection.getresponse()
+                blocked_resp.read()
+                self.assertEqual(blocked_resp.status, 404, f"Expected 404 for {blocked_path}")
+                connection.close()
         finally:
             http_server.shutdown()
             http_server.server_close()

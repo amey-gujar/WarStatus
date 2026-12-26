@@ -19,6 +19,12 @@ from pathlib import Path
 
 WEB_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = WEB_DIR / "data" / "conflicts.json"
+PUBLIC_STATIC_FILES = frozenset({
+    "/",
+    "/index.html",
+    "/app.js",
+    "/styles.css",
+})
 CACHE_SECONDS = 900
 PAYLOAD_CACHE_SECONDS = 60
 MAX_FEED_BYTES = 1_000_000
@@ -131,6 +137,8 @@ def _read_feed(source):
         body = response.read(MAX_FEED_BYTES + 1)
     if len(body) > MAX_FEED_BYTES:
         raise ValueError("Feed response exceeded the size limit.")
+    if b"<!DOCTYPE" in body.upper() or b"<!ENTITY" in body.upper():
+        raise ValueError("Feed XML contained disallowed document type or entity declarations.")
 
     root = ET.fromstring(body)
     items = []
@@ -298,6 +306,7 @@ def build_payload(force_refresh=False):
 class WarStatusHandler(SimpleHTTPRequestHandler):
     server_version = "WarStatus"
     sys_version = ""
+    timeout = 10
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
@@ -306,7 +315,8 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self' https://unpkg.com; "
-            "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://unpkg.com; "
+            "style-src 'self' 'unsafe-inline'; style-src-elem 'self'; "
+            "img-src 'self' data: blob: https://unpkg.com; "
             "connect-src 'self' https://raw.githubusercontent.com; font-src 'self' data:; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; "
             "form-action 'self'; worker-src 'self' blob:",
@@ -320,10 +330,17 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
         self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         super().end_headers()
 
+    def list_directory(self, path):
+        self.send_error(403, "Directory listing is disabled.")
+        return None
+
     def do_GET(self):
+        if len(self.path) > 2048:
+            self.send_error(414, "Request-URI Too Long.")
+            return
         path = urllib.parse.urlparse(self.path).path
+        origin = self.headers.get("Origin")
         if path == "/api/conflicts":
-            origin = self.headers.get("Origin")
             if origin and not _origin_is_allowed(origin):
                 self.send_error(403, "Origin is not allowed.")
                 return
@@ -341,11 +358,15 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
             response = b'{"status":"ok"}'
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(response)))
             self.end_headers()
             self.wfile.write(response)
             return
         if path != "/api/conflicts":
+            if path not in PUBLIC_STATIC_FILES:
+                self.send_error(404, "File not found.")
+                return
             return super().do_GET()
         try:
             payload = _cached_payload()
@@ -357,6 +378,9 @@ class WarStatusHandler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if origin and _origin_is_allowed(origin):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Content-Length", str(len(response)))
         self.end_headers()
         self.wfile.write(response)

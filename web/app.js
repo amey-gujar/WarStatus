@@ -1,26 +1,26 @@
 const CONFLICT_DATA_URL = "/api/conflicts";
 const COUNTRY_DATA_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_admin_0_countries.geojson";
 
-const blocMembership = {
-  NATO: {
+const blocMembership = Object.freeze({
+  NATO: Object.freeze({
     color: "#91b9c8",
     countries: new Set("ALB BEL BGR CAN HRV CZE DNK EST FIN FRA DEU GRC HUN ISL ITA LVA LTU LUX MNE NLD MKD NOR POL PRT ROU SVK SVN ESP SWE TUR GBR USA".split(" ")),
-  },
-  "African Union": {
+  }),
+  "African Union": Object.freeze({
     color: "#ddbd86",
     countries: new Set("DZA AGO BEN BWA BFA BDI CPV CMR CAF TCD COM COG COD CIV DJI EGY GNQ ERI SWZ ETH GAB GMB GHA GIN GNB KEN LSO LBR LBY MDG MWI MLI MRT MUS MAR MOZ NAM NER NGA RWA STP SEN SYC SLE SOM ZAF SSD SDN TZA TGO TUN UGA ZMB ZWE".split(" ")),
-  },
-  ASEAN: {
+  }),
+  ASEAN: Object.freeze({
     color: "#91c6ae",
     countries: new Set("BRN KHM IDN LAO MYS MMR PHL SGP THA TLS VNM".split(" ")),
-  },
-  Mercosur: {
+  }),
+  Mercosur: Object.freeze({
     color: "#b6a0c6",
     countries: new Set("ARG BOL BRA PRY URY".split(" ")),
-  },
-};
+  }),
+});
 
-const ALLOWED_SOURCE_HOSTS = [
+const ALLOWED_SOURCE_HOSTS = Object.freeze([
   "bbc.co.uk", "bbc.com", "bbci.co.uk",
   "unocha.org",
   "crisisgroup.org",
@@ -30,11 +30,12 @@ const ALLOWED_SOURCE_HOSTS = [
   "un.org", "ohchr.org", "amnesty.org", "ochaopt.org",
   "gov.uk", "state.gov", "crsreports.congress.gov", "dni.gov",
   "github.com", "openstreetmap.org",
-];
+]);
 
 const elements = {
   globe: document.getElementById("globe"),
   sky: document.getElementById("sky-canvas"),
+  countryTooltip: document.getElementById("country-tooltip"),
   mapStatus: document.getElementById("map-status"),
   conflictList: document.getElementById("conflict-list"),
   conflictSearch: document.getElementById("conflict-search"),
@@ -275,27 +276,44 @@ function renderFeeds() {
   elements.feedSummary.append(heading, badges);
 }
 
+let baseCountryMaterial = null;
+
 function countryCode(feature) {
   const properties = feature.properties || {};
   return properties.ADM0_A3 || properties.ISO_A3 || properties.SOV_A3 || "";
 }
 
 function polygonColor(feature) {
-  if (!elements.blocToggle.checked) return "#3b5b69";
+  if (!elements.blocToggle.checked) return "#76a8be";
   const bloc = blocMembership[selectedBloc];
-  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "#304c5a";
+  return bloc?.countries.has(countryCode(feature)) ? bloc.color : "#3c5e6d";
+}
+
+function polygonOpacity(feature) {
+  if (!elements.blocToggle.checked) return 0.08;
+  const bloc = blocMembership[selectedBloc];
+  return bloc?.countries.has(countryCode(feature)) ? 0.44 : 0.05;
+}
+
+function ensureBaseCountryMaterial() {
+  if (baseCountryMaterial) return baseCountryMaterial;
+  const GlobeMatCtor = globe.globeMaterial().constructor;
+  baseCountryMaterial = new GlobeMatCtor({
+    color: "#76a8be",
+    transparent: true,
+    opacity: 0.08,
+    depthWrite: false,
+    shininess: 8,
+  });
+  return baseCountryMaterial;
 }
 
 function countryCapMaterial(feature) {
   const code = countryCode(feature);
   if (countryCapMaterials.has(code)) return countryCapMaterials.get(code);
-  const material = globe.globeMaterial().clone();
+  const material = ensureBaseCountryMaterial().clone();
   material.color.set(polygonColor(feature));
-  material.transparent = false;
-  material.opacity = 1;
-  material.depthWrite = true;
-  material.emissive.set("#102631");
-  material.emissiveIntensity = 0.18;
+  material.opacity = polygonOpacity(feature);
   countryCapMaterials.set(code, material);
   return material;
 }
@@ -388,17 +406,20 @@ function initializeStarfield() {
 }
 
 function refreshBlocLayer() {
-  if (!globe) return;
-  for (const [code, material] of countryCapMaterials) {
-    const feature = globe.polygonsData().find((item) => countryCode(item) === code);
-    if (feature) material.color.set(polygonColor(feature));
-  }
   for (const chip of document.querySelectorAll(".bloc-chip")) {
     const active = chip.dataset.bloc === selectedBloc;
     chip.classList.toggle("active", active);
     chip.setAttribute("aria-pressed", String(active));
   }
   document.getElementById("bloc-state").textContent = elements.blocToggle.checked ? "ON" : "OFF";
+  if (!globe) return;
+  for (const [code, material] of countryCapMaterials) {
+    const feature = globe.polygonsData().find((item) => countryCode(item) === code);
+    if (feature) {
+      material.color.set(polygonColor(feature));
+      material.opacity = polygonOpacity(feature);
+    }
+  }
 }
 
 async function loadConflictData() {
@@ -408,7 +429,15 @@ async function loadConflictData() {
   if (!Array.isArray(payload.conflicts) || !Array.isArray(payload.feeds)) {
     throw new Error("Conflict API returned an invalid response.");
   }
-  conflicts = payload.conflicts;
+  conflicts = payload.conflicts.filter((item) =>
+    item
+    && typeof item.id === "string"
+    && typeof item.name === "string"
+    && Number.isFinite(Number(item.lat))
+    && Number.isFinite(Number(item.lng))
+    && Math.abs(Number(item.lat)) <= 90
+    && Math.abs(Number(item.lng)) <= 180
+  );
   feeds = payload.feeds;
   elements.catalogNote.textContent = payload.catalogNote || "";
   renderConflictList(elements.conflictSearch.value);
@@ -416,25 +445,126 @@ async function loadConflictData() {
   if (selectedConflictId) selectConflict(selectedConflictId, false);
 }
 
-async function loadCountryData() {
-  const countryResponse = await fetch(COUNTRY_DATA_URL, { cache: "force-cache" });
-  if (!countryResponse.ok) throw new Error(`Country boundaries returned HTTP ${countryResponse.status}`);
-  const countries = await countryResponse.json();
-  if (!Array.isArray(countries.features)) throw new Error("Country boundary data is invalid.");
-  const kashmirClaim = {
+const POK_WEST_BOUNDARY = [
+  [73.72, 32.80],
+  [73.55, 33.60],
+  [73.48, 34.40],
+  [73.70, 35.20],
+  [72.60, 36.10],
+  [72.90, 37.10],
+];
+
+function pokWestBoundaryLng(lat) {
+  if (lat <= POK_WEST_BOUNDARY[0][1]) return POK_WEST_BOUNDARY[0][0];
+  for (let i = 0; i < POK_WEST_BOUNDARY.length - 1; i += 1) {
+    const [lngA, latA] = POK_WEST_BOUNDARY[i];
+    const [lngB, latB] = POK_WEST_BOUNDARY[i + 1];
+    if (lat <= latB) {
+      const t = (lat - latA) / (latB - latA || 1);
+      return lngA + (lngB - lngA) * t;
+    }
+  }
+  return POK_WEST_BOUNDARY[POK_WEST_BOUNDARY.length - 1][0];
+}
+
+function isInsidePokMask(lng, lat) {
+  return lat >= 32.80 && lat <= 37.50 && lng > pokWestBoundaryLng(lat);
+}
+
+function clipRingOutsidePok(ring) {
+  if (!Array.isArray(ring) || ring.length < 4) return ring;
+  const result = [];
+  for (let i = 0; i < ring.length; i += 1) {
+    const curr = ring[i];
+    const next = ring[(i + 1) % ring.length];
+    const currOut = !isInsidePokMask(curr[0], curr[1]);
+    const nextOut = !isInsidePokMask(next[0], next[1]);
+
+    if (currOut) result.push(curr);
+    if (currOut !== nextOut) {
+      // Binary search along segment for exact boundary intersection
+      let lo = 0;
+      let hi = 1;
+      for (let step = 0; step < 12; step += 1) {
+        const mid = (lo + hi) * 0.5;
+        const mLng = curr[0] + (next[0] - curr[0]) * mid;
+        const mLat = curr[1] + (next[1] - curr[1]) * mid;
+        const midOut = !isInsidePokMask(mLng, mLat);
+        if (midOut === currOut) lo = mid;
+        else hi = mid;
+      }
+      const t = (lo + hi) * 0.5;
+      const iLat = curr[1] + (next[1] - curr[1]) * t;
+      result.push([pokWestBoundaryLng(iLat), iLat]);
+    }
+  }
+  if (result.length >= 3) {
+    const first = result[0];
+    const last = result[result.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) result.push([first[0], first[1]]);
+  }
+  return result.length >= 4 ? result : ring;
+}
+
+function normalizeKashmirAndPok(features) {
+  const normalized = [];
+  for (const feature of features) {
+    const props = feature?.properties || {};
+    const admin = String(props.ADMIN || props.NAME || "").toLowerCase();
+    const code = String(props.ADM0_A3 || props.ISO_A3 || props.SOV_A3 || "").toUpperCase();
+
+    if (code === "KAS" || code === "SIA" || admin.includes("kashmir") || admin.includes("siachen")) {
+      normalized.push({
+        ...feature,
+        properties: { ...props, ADMIN: "India", ADM0_A3: "IND", ISO_A3: "IND", SOV_A3: "IND" },
+      });
+      continue;
+    }
+
+    if (code === "PAK" && feature.geometry) {
+      const geom = feature.geometry;
+      if (geom.type === "Polygon") {
+        normalized.push({
+          ...feature,
+          geometry: { ...geom, coordinates: geom.coordinates.map(clipRingOutsidePok) },
+        });
+        continue;
+      }
+      if (geom.type === "MultiPolygon") {
+        normalized.push({
+          ...feature,
+          geometry: {
+            ...geom,
+            coordinates: geom.coordinates.map((poly) => poly.map(clipRingOutsidePok)),
+          },
+        });
+        continue;
+      }
+    }
+
+    normalized.push(feature);
+  }
+
+  const unifiedKashmirAndPok = {
     type: "Feature",
     properties: {
       ADMIN: "India",
       ADM0_A3: "IND",
+      ISO_A3: "IND",
+      SOV_A3: "IND",
       WARSTATUS_CLAIM_FILL: true,
     },
     geometry: {
       type: "Polygon",
       coordinates: [[
-        [73.74, 34.30],
-        [74.18, 34.76],
-        [75.75, 34.51],
-        [76.87, 34.66],
+        [73.72, 32.80],
+        [73.55, 33.60],
+        [73.48, 34.40],
+        [73.70, 35.20],
+        [72.60, 36.10],
+        [72.90, 37.10],
+        [74.55, 37.08],
+        [75.85, 36.85],
         [77.84, 35.49],
         [78.92, 34.32],
         [79.21, 32.99],
@@ -443,12 +573,36 @@ async function loadCountryData() {
         [76.40, 32.62],
         [75.26, 32.27],
         [74.45, 32.77],
-        [74.10, 33.44],
-        [73.74, 34.30],
+        [73.72, 32.80],
       ]],
     },
   };
-  return [...countries.features, kashmirClaim];
+
+  return [...normalized, unifiedKashmirAndPok];
+}
+
+async function loadCountryData() {
+  const countryResponse = await fetch(COUNTRY_DATA_URL, { cache: "force-cache" });
+  if (!countryResponse.ok) throw new Error(`Country boundaries returned HTTP ${countryResponse.status}`);
+  const countries = await countryResponse.json();
+  if (!Array.isArray(countries.features)) throw new Error("Country boundary data is invalid.");
+  return normalizeKashmirAndPok(countries.features);
+}
+
+let hoveredCountryName = "";
+let pointerX = 0;
+let pointerY = 0;
+
+function positionCountryTooltip(x, y) {
+  const tooltip = elements.countryTooltip;
+  if (!tooltip || tooltip.hidden) return;
+  const pad = 14;
+  const rect = tooltip.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 10);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 10);
+  const left = Math.min(maxLeft, x + pad);
+  const top = Math.min(maxTop, y + pad);
+  tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
 }
 
 function initializeGlobe(countries) {
@@ -456,20 +610,34 @@ function initializeGlobe(countries) {
 
   globe = window.Globe()(elements.globe)
     .backgroundColor("rgba(0, 0, 0, 0)")
+    .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
+    .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
     .showAtmosphere(true)
     .atmosphereColor("#68a8ff")
-    .atmosphereAltitude(0.16)
+    .atmosphereAltitude(0.18)
     .polygonsData(countries)
+    .polygonCapCurvatureResolution(4)
     .polygonCapMaterial(countryCapMaterial)
-    .polygonSideColor(() => "#183440")
-    .polygonStrokeColor((feature) => feature.properties?.WARSTATUS_CLAIM_FILL ? null : "#34515f")
-    .polygonAltitude((feature) => feature.properties?.WARSTATUS_CLAIM_FILL ? 0.0024 : 0.002)
-    .polygonLabel((feature) => feature.properties?.ADMIN || "Country")
-    .polygonsTransitionDuration(250)
+    .polygonSideColor(() => "rgba(13, 32, 43, 0.35)")
+    .polygonStrokeColor((feature) => feature.properties?.WARSTATUS_CLAIM_FILL ? null : "#8fd4ef")
+    .polygonAltitude(0.003)
+    .polygonLabel(null)
+    .onPolygonHover((feature) => {
+      const name = feature?.properties?.ADMIN || "";
+      hoveredCountryName = name;
+      if (!name) {
+        elements.countryTooltip.hidden = true;
+        return;
+      }
+      elements.countryTooltip.textContent = name;
+      elements.countryTooltip.hidden = false;
+      positionCountryTooltip(pointerX, pointerY);
+    })
+    .polygonsTransitionDuration(200)
     .htmlElementsData(conflicts)
     .htmlLat((item) => item.lat)
     .htmlLng((item) => item.lng)
-    .htmlAltitude(0.004)
+    .htmlAltitude(0.007)
     .htmlElement((item) => {
       const marker = document.createElement("button");
       marker.type = "button";
@@ -484,45 +652,28 @@ function initializeGlobe(countries) {
       return marker;
     });
 
+  elements.globe.addEventListener("pointermove", (event) => {
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (hoveredCountryName) positionCountryTooltip(pointerX, pointerY);
+  }, { passive: true });
+
+  elements.globe.addEventListener("pointerleave", () => {
+    hoveredCountryName = "";
+    elements.countryTooltip.hidden = true;
+  }, { passive: true });
+
   const globeMaterial = globe.globeMaterial();
-  globeMaterial.color.set("#0b2c43");
-  globeMaterial.specular.set("#0a2230");
-  globeMaterial.emissive.set("#06111c");
-  globeMaterial.emissiveIntensity = 0.3;
-  globeMaterial.shininess = 8;
-  addOceanMotion(globeMaterial);
+  globeMaterial.color.set("#8bb4c9");
+  globeMaterial.specular.set("#16394d");
+  globeMaterial.emissive.set("#040d16");
+  globeMaterial.emissiveIntensity = 0.22;
+  globeMaterial.shininess = 12;
+  globeMaterial.bumpScale = 2.5;
   globe.pointOfView({ lat: 22, lng: 74, altitude: 2.25 }, 0);
   globe.controls().autoRotate = false;
   globe.controls().enableDamping = true;
   refreshBlocLayer();
-}
-
-function addOceanMotion(material) {
-  const timeUniform = { value: 0 };
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.warstatusTime = timeUniform;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vWarstatusOceanPosition;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWarstatusOceanPosition = normalize(position);");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float warstatusTime;\nvarying vec3 vWarstatusOceanPosition;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-         float waveA = sin(dot(vWarstatusOceanPosition, vec3(0.63, 0.34, 0.69)) * 1.35 + warstatusTime * 0.34);
-         float waveB = cos(dot(vWarstatusOceanPosition, vec3(-0.27, 0.91, 0.31)) * 1.55 - warstatusTime * 0.24);
-         diffuseColor.rgb *= 1.0 + waveA * waveB * 0.008;`,
-      );
-  };
-  material.customProgramCacheKey = () => "warstatus-ocean-swell-v1";
-  material.needsUpdate = true;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const animate = (time) => {
-    timeUniform.value = time * 0.00018;
-    if (!document.hidden) window.requestAnimationFrame(animate);
-    else document.addEventListener("visibilitychange", () => window.requestAnimationFrame(animate), { once: true });
-  };
-  window.requestAnimationFrame(animate);
 }
 
 function changeZoom(factor) {
@@ -575,6 +726,7 @@ async function start() {
     initializeGlobe(countries);
     globeReady = true;
   } catch (error) {
+    console.error(error?.stack || String(error));
     setStatus(error.message || "Country boundaries or the 3D globe could not be loaded.");
     showToast(error.message || "The map could not be initialized.");
     return;

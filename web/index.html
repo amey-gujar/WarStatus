@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#07111c">
     <meta name="description" content="WarStatus — a source-attributed view of conflict reporting around the world.">
     <title>WarStatus — Global Conflict Atlas</title>
-    <link rel="stylesheet" href="/styles.css?v=20261226-4">
+    <link rel="stylesheet" href="/styles.css?v=20261226-5">
     <script src="https://unpkg.com/globe.gl@2.45.0/dist/globe.gl.min.js" integrity="sha384-VDVnriDS91fff4Rp7stWuyYZN+SbW4AEytNtu5Sha0oGJhAfp1sb2+NzmDsN12Ty" crossorigin="anonymous"></script>
-    <script defer src="/app.js?v=20261226-4"></script>
+    <script defer src="/app.js?v=20261226-5"></script>
   </head>
   <body>
     <header class="topbar">
@@ -35,6 +35,7 @@
       <div class="map-stage">
         <canvas id="sky-canvas" aria-hidden="true"></canvas>
         <div id="globe" role="img" aria-label="Interactive 3D world globe with conflict markers"></div>
+        <div class="country-tooltip glass-panel" id="country-tooltip" role="tooltip" hidden></div>
         <div class="map-vignette" aria-hidden="true"></div>
         <div class="map-status" id="map-status" role="status">Loading map and approved source feeds…</div>
 
@@ -106,7 +107,7 @@
       </div>
 
       <footer class="map-footer">
-        <div class="bloc-controls">
+        <div class="bloc-controls glass-panel">
           <label class="toggle-label" for="bloc-toggle">
             <span class="eyebrow">ALLIANCE / BLOC LAYER</span>
             <input id="bloc-toggle" type="checkbox">
